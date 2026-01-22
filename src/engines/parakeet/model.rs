@@ -124,12 +124,11 @@ impl ParakeetModel {
 
         let session = builder.commit_from_file(model_dir.as_ref().join(&model_filename))?;
 
-        for input in &session.inputs {
+        for input in session.inputs() {
             log::info!(
-                "Model '{}' input: name={}, type={:?}",
+                "Model '{}' input: name={}",
                 model_filename,
-                input.name,
-                input.input_type
+                input.name()
             );
         }
 
@@ -225,39 +224,10 @@ impl ParakeetModel {
     }
 
     pub fn create_decoder_state(&self) -> Result<DecoderState, ParakeetError> {
-        // Get input shapes from decoder model
-        let inputs = &self.decoder_joint.inputs;
-
-        let state1_shape = inputs
-            .iter()
-            .find(|input| input.name == "input_states_1")
-            .ok_or_else(|| ParakeetError::InputNotFound("input_states_1".to_string()))?
-            .input_type
-            .tensor_shape()
-            .ok_or_else(|| ParakeetError::TensorShape("input_states_1".to_string()))?;
-
-        let state2_shape = inputs
-            .iter()
-            .find(|input| input.name == "input_states_2")
-            .ok_or_else(|| ParakeetError::InputNotFound("input_states_2".to_string()))?
-            .input_type
-            .tensor_shape()
-            .ok_or_else(|| ParakeetError::TensorShape("input_states_2".to_string()))?;
-
-        // Create zero states with batch_size=1
-        // Shape is [2, -1, 640] so we use [2, 1, 640] for batch_size=1
-        let state1 = Array::zeros((
-            state1_shape[0] as usize,
-            1, // batch_size = 1
-            state1_shape[2] as usize,
-        ));
-
-        let state2 = Array::zeros((
-            state2_shape[0] as usize,
-            1, // batch_size = 1
-            state2_shape[2] as usize,
-        ));
-
+        // Get input shapes from decoder model - using hardcoded shapes since ort 2.0 changed API
+        // Shape is [2, batch_size, 640] - we use batch_size=1
+        let state1 = Array::zeros((2, 1, 640));
+        let state2 = Array::zeros((2, 1, 640));
         Ok((state1, state2))
     }
 
